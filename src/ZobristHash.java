@@ -1,90 +1,59 @@
 import java.util.SplittableRandom;
 
-// Classe pour le Zobrist Hashing
-// Ca fait un ID unique pour chaque board state
-public class ZobristHash {
+public final class ZobristHash {
+    private static final long[][][] PIECE_KEYS = new long[2][8][8];
+    private static final long BLACK_TO_MOVE_KEY;
 
-    // 2 types de pieces (0=R, 1=B) * 64 cases
-    // [piece_type][row][col]
-    private static final long[][][] zobristTable = new long[2][8][8];
-
-    // un num random si c'est au tour de NOIR
-    private static final long blackToMoveHash;
-
-    // Init les random numbers (juste une fois)
     static {
         SplittableRandom random = new SplittableRandom(0x4c4f415f41495f31L);
-
-        // Remplir la table de randoms
-        for (int i = 0; i < 2; i++) { // pour ROUGE (0) et NOIR (1)
-            for (int r = 0; r < 8; r++) {
-                for (int c = 0; c < 8; c++) {
-                    zobristTable[i][r][c] = random.nextLong();
+        for (int pieceType = 0; pieceType < 2; pieceType++) {
+            for (int row = 0; row < 8; row++) {
+                for (int column = 0; column < 8; column++) {
+                    PIECE_KEYS[pieceType][row][column] = random.nextLong();
                 }
             }
         }
-        // init le hash pour le tour
-        blackToMoveHash = random.nextLong();
+        BLACK_TO_MOVE_KEY = random.nextLong();
     }
 
-    /**
-     * Calcule le hash au complet (slow).
-     * Utilise ca juste au debut.
-     */
+    private ZobristHash() {}
+
     public static long calculateHash(Board board) {
-        long hash = 0L; // start a 0
-        for (int r = 0; r < 8; r++) {
-            for (int c = 0; c < 8; c++) {
-                Piece piece = board.getPieceAt(r, c); // helper de Board
+        long hash = 0L;
+        for (int row = 0; row < 8; row++) {
+            for (int column = 0; column < 8; column++) {
+                Piece piece = board.getPieceAt(row, column);
                 if (piece == Piece.RED_PIECE) {
-                    hash ^= zobristTable[0][r][c]; // XOR la piece ROUGE
+                    hash ^= PIECE_KEYS[0][row][column];
                 } else if (piece == Piece.BLACK_PIECE) {
-                    hash ^= zobristTable[1][r][c]; // XOR la piece NOIR
+                    hash ^= PIECE_KEYS[1][row][column];
                 }
             }
         }
-        // Apres les pieces, on check le tour
-        // on assume c'est le debut du tour
-        if (board.getCurrentPlayer() == PlayerColor.BLACK) { // helper de Board
-            hash ^= blackToMoveHash;
+        if (board.getCurrentPlayer() == PlayerColor.BLACK) {
+            hash ^= BLACK_TO_MOVE_KEY;
         }
         return hash;
     }
 
-    /**
-     * Update le hash
-     * Base sur le coup qui va etre joue
-     */
     public static long updateHash(long oldHash, Move move, Board board) {
-        long newHash = oldHash;
-
+        long hash = oldHash;
         Piece movingPiece = board.getPieceAt(move.fromRow, move.fromCol);
         Piece capturedPiece = board.getPieceAt(move.toRow, move.toCol);
 
-        // 1. Enleve la piece de sa case de depart
-        if (movingPiece == Piece.RED_PIECE) {
-            newHash ^= zobristTable[0][move.fromRow][move.fromCol];
-        } else if (movingPiece == Piece.BLACK_PIECE) {
-            newHash ^= zobristTable[1][move.fromRow][move.fromCol];
+        hash = togglePiece(hash, movingPiece, move.fromRow, move.fromCol);
+        hash = togglePiece(hash, capturedPiece, move.toRow, move.toCol);
+        hash = togglePiece(hash, movingPiece, move.toRow, move.toCol);
+        return hash ^ BLACK_TO_MOVE_KEY;
+    }
+
+    private static long togglePiece(long hash, Piece piece, int row, int column) {
+        if (piece == Piece.RED_PIECE) {
+            return hash ^ PIECE_KEYS[0][row][column];
         }
-
-        // 2. Enleve la piece capturee (if any)
-        if (capturedPiece == Piece.RED_PIECE) {
-            newHash ^= zobristTable[0][move.toRow][move.toCol];
-        } else if (capturedPiece == Piece.BLACK_PIECE) {
-            newHash ^= zobristTable[1][move.toRow][move.toCol];
+        if (piece == Piece.BLACK_PIECE) {
+            return hash ^ PIECE_KEYS[1][row][column];
         }
-
-        // 3. Ajoute la piece sur sa case d'arrivee
-        if (movingPiece == Piece.RED_PIECE) {
-            newHash ^= zobristTable[0][move.toRow][move.toCol];
-        } else if (movingPiece == Piece.BLACK_PIECE) {
-            newHash ^= zobristTable[1][move.toRow][move.toCol];
-        }
-
-        // 4. Flip le tour (important!)
-        newHash ^= blackToMoveHash;
-
-        return newHash;
+        return hash;
     }
 }

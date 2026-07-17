@@ -6,14 +6,12 @@ import java.util.Queue;
 import java.util.Set;
 
 public class Board {
-    // Weights pour l'evaluation. C'est ici qu'on tune AI
+    // Evaluation weights balance connectivity, material, centralization and mobility.
     private static final int COMPONENT_SCORE_WEIGHT = 1000;
     private static final int PIECE_SCORE_WEIGHT = 1;
     private static final int CENTRALIZATION_SCORE_WEIGHT = 3;
-    // Poids pour la mobilite
     private static final int ADJACENCY_SCORE_WEIGHT = 2;
 
-    // Classe interne pour les coordonnees
     private static class Point {
         int r, c;
         Point(int r, int c) { this.r = r; this.c = c; }
@@ -32,11 +30,9 @@ public class Board {
 
     private Piece[][] grid;
 
-    // Champs pour le Zobrist hashing
     private long currentHash;
     private PlayerColor currentPlayer;
 
-    // Constructeur de base (board vide)
     public Board() {
         grid = new Piece[8][8];
         for (int i = 0; i < 8; i++) {
@@ -46,7 +42,6 @@ public class Board {
         }
     }
 
-    // Constructeur de copie
     public Board(Board other) {
         this.grid = new Piece[8][8];
         for (int i = 0; i < 8; i++) {
@@ -54,29 +49,27 @@ public class Board {
                 this.grid[i][j] = other.grid[i][j];
             }
         }
-        // Faut copier le hash et le tour aussi
         this.currentHash = other.currentHash;
         this.currentPlayer = other.currentPlayer;
     }
 
-    // --- Petits helpers ---
     public Piece getPieceAt(int r, int c) {
-        return grid[r][c]; // (pour Zobrist)
+        return grid[r][c];
     }
     public PlayerColor getCurrentPlayer() {
-        return this.currentPlayer; // (pour Zobrist)
+        return this.currentPlayer;
     }
     public long getHash() {
-        return this.currentHash; // (pour CPUPlayer)
+        return this.currentHash;
     }
 
-    // Appele par le client au debut. Calcule le premier hash.
+    // Initializes the side to move and the first full-position hash.
     public void initializePlayerAndHash(PlayerColor startPlayer) {
         this.currentPlayer = startPlayer;
         this.currentHash = ZobristHash.calculateHash(this);
     }
 
-    // Update le board avec le string du serveur
+    // Loads the compact 64-value representation used by the benchmark fixture.
     public void updateBoardFromString(String boardString) {
         String[] values = boardString.trim().split(" ");
         if (values.length < 64) {
@@ -89,7 +82,6 @@ public class Board {
                 grid[row][col] = Piece.fromValue(Integer.parseInt(values[index++]));
             }
         }
-        // Note: le hash est calcule dans initializePlayerAndHash
     }
 
     /**
@@ -119,7 +111,7 @@ public class Board {
         return grid[move.toRow][move.toCol] != Piece.EMPTY;
     }
 
-    // ### GENERATION DES COUPS (LEAVE AS IS !!!) ###
+    // Generates legal moves in all eight lines of action.
     public List<Move> getPossibleMoves(PlayerColor playerColor) {
         List<Move> moves = new ArrayList<>();
         int[] dr = {-1, -1, 0, 1, 1, 1, 0, -1}; // 8 directions
@@ -189,7 +181,7 @@ public class Board {
         return false; // Path est clear
     }
 
-    // ### ETAT DU JEU & EVALUATION ###
+    // Game state and evaluation.
 
     // Check si la game est finie
     public GameStatus getGameStatus(PlayerColor playerWhoJustMoved) {
@@ -361,7 +353,7 @@ public class Board {
         return numComponents;
     }
 
-    // Print le board (pour debug)
+    // Human-readable board output for benchmarks and debugging.
     public void printBoard() {
         System.out.println("  A B C D E F G H");
         for (int i = 0; i < 8; i++) {

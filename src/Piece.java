@@ -15,13 +15,12 @@ public enum Piece {
         return color;
     }
 
-    // Convertit le numero du serveur (0, 2, 4) en Piece
     public static Piece fromValue(int value) {
         for (Piece p : values()) {
             if (p.value == value) {
                 return p;
             }
         }
-        return EMPTY; // Au cas ou
+        return EMPTY;
     }
 }
